@@ -136,101 +136,152 @@
     </section>
   </main>
 
-  <script>
-    const $ = (sel) => document.querySelector(sel);
+<script>
+  const $ = (sel) => document.querySelector(sel);
 
-    const parseDateInput = (inputEl) => {
-      const v = inputEl.value;
-      if (!v) return null;
-      // Construct via numeric parts to avoid timezone parsing differences for YYYY-MM-DD strings
-      const [y, m, d] = v.split('-').map(Number);
-      // Local time at midnight
-      return new Date(y, m - 1, d, 0, 0, 0, 0);
-    };
+  const parseDateInput = (inputEl) => {
+    const v = inputEl.value;
+    if (!v) return null;
+    const [y, m, d] = v.split('-').map(Number);
+    return new Date(y, m - 1, d, 0, 0, 0, 0); // local midnight
+  };
 
-    const fmtLong = (date) => date.toLocaleDateString('en-NZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-    const fmtISO = (date) => [date.getFullYear().toString().padStart(4, '0'), String(date.getMonth()+1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const fmtLong = (date) => date.toLocaleDateString('en-NZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  const fmtISO  = (date) => [date.getFullYear().toString().padStart(4, '0'), String(date.getMonth()+1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 
-    const whoIsOlder = (a, b) => (a.getTime() === b.getTime() ? 'same' : (a < b ? 'A' : 'B'));
+  const calcHalfAgeDate = (dobOld, dobYoung) => {
+    const t = 2 * dobYoung.getTime() - dobOld.getTime();
+    return new Date(t);
+  };
 
-    const calcHalfAgeDate = (dobOld, dobYoung) => {
-      const t = 2 * dobYoung.getTime() - dobOld.getTime();
-      return new Date(t);
-    };
+  const ageMsOn = (dob, on) => on.getTime() - dob.getTime();
+  const ratio   = (youngerMs, olderMs) => youngerMs / olderMs;
 
-    const ageMsOn = (dob, on) => on.getTime() - dob.getTime();
+  const show = (msgHTML, detailHTML, state = 'ok') => {
+    const res = $('#result');
+    res.hidden = false;
+    $('#summary').innerHTML = msgHTML;
+    $('#details').innerHTML = detailHTML;
+    $('#summary').className = state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : 'err';
+  };
 
-    const ratio = (youngerMs, olderMs) => youngerMs / olderMs;
+  // ---- Calendar-accurate Y/M/D helpers ----
+  const daysInMonth = (y, m /* 0-11 */) => new Date(y, m + 1, 0).getDate();
 
-    const show = (msgHTML, detailHTML, state = 'ok') => {
-      const res = $('#result');
-      res.hidden = false;
-      $('#summary').innerHTML = msgHTML;
-      $('#details').innerHTML = detailHTML;
-      $('#summary').className = state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : 'err';
-    };
+  // Clamp day to the target month's length (avoids rollover)
+  const clampedDate = (y, m, d) => new Date(y, m, Math.min(d, daysInMonth(y, m)));
 
-    const calculate = () => {
-      const d1 = parseDateInput($('#dob1'));
-      const d2 = parseDateInput($('#dob2'));
+  // Return { years, months, days } between two dates in calendar units
+  const diffYMD = (start, end) => {
+    const s = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+    const e = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+    if (e < s) return { years: 0, months: 0, days: 0 };
 
-      if (!d1 || !d2) {
-        show('<strong>Please enter both dates of birth.</strong>', '');
-        return;
-      }
+    let years = e.getFullYear() - s.getFullYear();
+    let afterYears = clampedDate(s.getFullYear() + years, s.getMonth(), s.getDate());
+    if (afterYears > e) {
+      years--;
+      afterYears = clampedDate(s.getFullYear() + years, s.getMonth(), s.getDate());
+    }
 
-      if (d1.getTime() === d2.getTime()) {
-        show('<strong>These two people share the same birthday.</strong>', 'No date exists where one is half the age of the other because their ages are always equal.', 'warn');
-        return;
-      }
+    let months = (e.getFullYear() - afterYears.getFullYear()) * 12 + (e.getMonth() - afterYears.getMonth());
+    let afterMonths = clampedDate(afterYears.getFullYear(), afterYears.getMonth() + months, afterYears.getDate());
+    if (afterMonths > e) {
+      months--;
+      afterMonths = clampedDate(afterYears.getFullYear(), afterYears.getMonth() + months, afterYears.getDate());
+    }
 
-      // Determine older (earlier date) and younger (later date)
-      const older = d1 < d2 ? d1 : d2;
-      const younger = d1 < d2 ? d2 : d1;
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const days = Math.round((e - afterMonths) / msPerDay);
 
-      const T = calcHalfAgeDate(older, younger); // exact instant using milliseconds
-      if (!Number.isFinite(T.getTime())) {
-        show('<strong>That input produced an invalid result.</strong>', 'Please check both dates and try again.', 'err');
-        return;
-      }
+    return { years, months, days };
+  };
 
-      // Ages (in ms) on that date, as a verification
-      const olderAgeMs = ageMsOn(older, T);
-      const youngerAgeMs = ageMsOn(younger, T);
+  const formatYMD = ({ years, months, days }) => {
+    const parts = [];
+    if (years)  parts.push(`${years} year${years === 1 ? '' : 's'}`);
+    if (months) parts.push(`${months} month${months === 1 ? '' : 's'}`);
+    if (days || (!years && !months)) parts.push(`${days} day${days === 1 ? '' : 's'}`);
+    return parts.join(', ');
+  };
 
-      const r = ratio(youngerAgeMs, olderAgeMs);
-      const within = Math.abs(r - 0.5) < 1e-12;
+  const calculate = () => {
+    const d1 = parseDateInput($('#dob1'));
+    const d2 = parseDateInput($('#dob2'));
 
-      const olderLabel = (older === d1) ? 'Person A' : 'Person B';
-      const youngerLabel = (younger === d1) ? 'Person A' : 'Person B';
+    if (!d1 || !d2) {
+      show('<strong>Please enter both dates of birth.</strong>', '');
+      return;
+    }
 
-      const main = `On <span class="kbd">${fmtISO(T)}</span> (<em>${fmtLong(T)}</em>), <strong>${youngerLabel}</strong> will be half the age of <strong>${olderLabel}</strong>.`;
+    if (d1.getTime() === d2.getTime()) {
+      show('<strong>These two people share the same birthday.</strong>', 'No date exists where one is half the age of the other because their ages are always equal.', 'warn');
+      return;
+    }
 
-      const details = `
-        Older DoB: <span class="kbd">${fmtISO(older)}</span> · Younger DoB: <span class="kbd">${fmtISO(younger)}</span><br/>
-        Ages at that instant (exact): younger ${youngerAgeMs.toLocaleString()} ms, older ${olderAgeMs.toLocaleString()} ms.<br/>
-        Ratio (younger / older): ${r.toPrecision(13)}${within ? ' ✅' : ''}
-      `;
+    const older   = d1 < d2 ? d1 : d2;
+    const younger = d1 < d2 ? d2 : d1;
 
-      show(main, details, 'ok');
-    };
+    const T = calcHalfAgeDate(older, younger); // exact instant
+    if (!Number.isFinite(T.getTime())) {
+      show('<strong>That input produced an invalid result.</strong>', 'Please check both dates and try again.', 'err');
+      return;
+    }
 
-    $('#calc').addEventListener('click', calculate);
-    $('#dob1').addEventListener('change', calculate);
-    $('#dob2').addEventListener('change', calculate);
+    // Ages at that instant
+    const olderAgeMsAtT   = ageMsOn(older, T);
+    const youngerAgeMsAtT = ageMsOn(younger, T);
+    const olderYMDAtT     = diffYMD(older, T);
+    const youngerYMDAtT   = diffYMD(younger, T);
 
-    $('#reset').addEventListener('click', () => {
-      $('#dob1').value = '';
-      $('#dob2').value = '';
-      $('#result').hidden = true;
-    });
+    // Current ages (as of now/today)
+    const now = new Date();
+    const olderAgeMsNow   = ageMsOn(older, now);
+    const youngerAgeMsNow = ageMsOn(younger, now);
+    const olderYMDNow     = diffYMD(older, now);
+    const youngerYMDNow   = diffYMD(younger, now);
 
-    $('#demo').addEventListener('click', () => {
-      // Example: Older 1985-04-10, Younger 1996-09-14 => Answer: 2008-04-18 (for example)
-      $('#dob1').value = '1985-04-10';
-      $('#dob2').value = '1996-09-14';
-      calculate();
-    });
-  </script>
+    const r = ratio(youngerAgeMsAtT, olderAgeMsAtT);
+    const within = Math.abs(r - 0.5) < 1e-12;
+
+    const olderLabel   = (older === d1) ? 'Person A' : 'Person B';
+    const youngerLabel = (younger === d1) ? 'Person A' : 'Person B';
+
+    const main = `On <span class="kbd">${fmtISO(T)}</span> (<em>${fmtLong(T)}</em>), <strong>${youngerLabel}</strong> will be half the age of <strong>${olderLabel}</strong>.`;
+
+    const details = `
+      Older DoB: <span class="kbd">${fmtISO(older)}</span> · Younger DoB: <span class="kbd">${fmtISO(younger)}</span><br/>
+
+      <strong>Ages at that instant</strong> (calendar-exact):<br/>
+      &nbsp;&nbsp;${youngerLabel}: ${formatYMD(youngerYMDAtT)} <span class="muted">(${youngerAgeMsAtT.toLocaleString()} ms)</span><br/>
+      &nbsp;&nbsp;${olderLabel}: ${formatYMD(olderYMDAtT)} <span class="muted">(${olderAgeMsAtT.toLocaleString()} ms)</span><br/>
+
+      <strong>Current ages</strong> (today <span class="kbd">${fmtISO(now)}</span>):<br/>
+      &nbsp;&nbsp;${youngerLabel}: ${formatYMD(youngerYMDNow)} <span class="muted">(${youngerAgeMsNow.toLocaleString()} ms)</span><br/>
+      &nbsp;&nbsp;${olderLabel}: ${formatYMD(olderYMDNow)} <span class="muted">(${olderAgeMsNow.toLocaleString()} ms)</span><br/>
+
+      Ratio at half-age (younger / older): ${r.toPrecision(13)}${within ? ' ✅' : ''}
+    `;
+
+    show(main, details, 'ok');
+  };
+
+  $('#calc').addEventListener('click', calculate);
+  $('#dob1').addEventListener('change', calculate);
+  $('#dob2').addEventListener('change', calculate);
+
+  $('#reset').addEventListener('click', () => {
+    $('#dob1').value = '';
+    $('#dob2').value = '';
+    $('#result').hidden = true;
+  });
+
+  $('#demo').addEventListener('click', () => {
+    $('#dob1').value = '1985-04-10';
+    $('#dob2').value = '1996-09-14';
+    calculate();
+  });
+</script>
+
 </body>
 </html>

@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cyberoptic Tools</title>
+  <style>
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      margin: 0;
+      background: #0b1020;
+      color: #f5f7ff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    header {
+      text-align: center;
+      margin-bottom: 30px;
+    }
+    h1 {
+      margin: 0 0 8px 0;
+      font-size: clamp(26px, 3vw, 38px);
+    }
+    p {
+      margin: 0;
+      color: #b7c0d9;
+    }
+    main {
+      width: 100%;
+      max-width: 720px;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 16px;
+    }
+    li {
+      background: #121a33;
+      border: 1px solid #2a3b74;
+      border-radius: 12px;
+      padding: 16px;
+      transition: transform 0.06s ease, background 0.2s ease;
+    }
+    li:hover {
+      background: #1a2550;
+      transform: translateY(-1px);
+    }
+    a {
+      color: #7bb7ff;
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 18px;
+    }
+    .desc {
+      font-size: 14px;
+      color: #b7c0d9;
+      margin-top: 6px;
+    }
+    footer {
+      margin-top: 40px;
+      font-size: 12px;
+      color: #6d7693;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Cyberoptic Tools</h1>
+    <p>A collection of free browser-based tools</p>
+  </header>
+  <main>
+    <ul>
+      <li>
+        <a href="halfAgeCalculator/">Half-Age Date Calculator</a>
+        <div class="desc">Find the exact date when the younger of two people is half the age of the older.</div>
+      </li>
+      <!-- Future tools go here -->
+      <!-- Example:
+      <li>
+        <a href="anotherTool/">Another Tool Name</a>
+        <div class="desc">Short description of what this tool does.</div>
+      </li>
+      -->
+    </ul>
+  </main>
+  <footer>
+    &copy; 2025 Cyberoptic Security Ltd · Built for accuracy & simplicity
+  </footer>
+</body>
+</html>
