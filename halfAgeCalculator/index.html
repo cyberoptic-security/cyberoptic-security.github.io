@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Half‑Age Date Calculator</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #121a33;
+      --ink: #f5f7ff;
+      --muted: #b7c0d9;
+      --accent: #7bb7ff;
+      --ring: #2a3b74;
+    }
+    html, body {
+      height: 100%;
+    }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 20% -10%, #14204a 0%, var(--bg) 60%), linear-gradient(180deg, #0a0f22, var(--bg));
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+    }
+    .card {
+      width: min(720px, 100%);
+      background: color-mix(in oklab, var(--card) 90%, #1b2958 10%);
+      border: 1px solid color-mix(in oklab, var(--ring) 60%, #000 40%);
+      border-radius: 16px;
+      box-shadow: 0 20px 60px rgba(0,0,0,.45);
+      padding: 24px;
+    }
+    h1 {
+      margin: 0 0 6px 0;
+      font-size: clamp(20px, 2.4vw, 28px);
+      letter-spacing: .2px;
+    }
+    p.sub {
+      margin: 0 0 18px 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .grid {
+      display: grid;
+      gap: 14px;
+      grid-template-columns: 1fr;
+    }
+    @media (min-width: 640px) {
+      .grid { grid-template-columns: 1fr 1fr; }
+    }
+    label {
+      display: block;
+      font-weight: 550;
+      font-size: 14px;
+      margin-bottom: 6px;
+    }
+    input[type="date"] {
+      width: 100%;
+      box-sizing: border-box;
+      border: 1px solid var(--ring);
+      background: #0f1834;
+      color: var(--ink);
+      padding: 12px 14px;
+      border-radius: 10px;
+      outline: none;
+      transition: box-shadow .15s ease, border-color .15s ease, transform .02s ease;
+    }
+    input[type="date"]:focus { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in oklab, var(--accent) 25%, transparent); }
+
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    button {
+      appearance: none;
+      border: 0;
+      background: linear-gradient(180deg, #8cc6ff, #5aa6ff);
+      color: #0a0f22;
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: transform .06s ease, filter .2s ease;
+    }
+    button:active { transform: translateY(1px); }
+    button.ghost {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--ring);
+    }
+
+    .result {
+      margin-top: 18px;
+      padding: 16px;
+      border-radius: 12px;
+      background: #0e1731;
+      border: 1px dashed var(--ring);
+      font-size: 15px;
+      line-height: 1.5;
+    }
+    .muted { color: var(--muted); }
+    .ok { color: #9ae6b4; }
+    .warn { color: #ffd479; }
+    .err { color: #ff8a8a; }
+    .small { font-size: 13px; }
+    .kbd { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; background: #0b1126; padding: 2px 6px; border-radius: 6px; border: 1px solid var(--ring); }
+    .footer { margin-top: 10px; color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <main class="card" role="main" aria-labelledby="title">
+    <h1 id="title">Half‑Age Date Calculator</h1>
+    <p class="sub">Enter two dates of birth. We’ll tell you the exact date when the younger person is <strong>half</strong> the age of the older. Leap days are fully accounted for using exact milliseconds.</p>
+
+    <div class="grid" aria-live="polite">
+      <div>
+        <label for="dob1">Person A — Date of birth</label>
+        <input id="dob1" name="dob1" type="date" inputmode="none" />
+      </div>
+      <div>
+        <label for="dob2">Person B — Date of birth</label>
+        <input id="dob2" name="dob2" type="date" inputmode="none" />
+      </div>
+    </div>
+
+    <div class="row" style="margin-top:14px">
+      <button id="calc">Calculate</button>
+      <button id="reset" class="ghost" title="Clear both dates">Reset</button>
+      <button id="demo" class="ghost" title="Try a quick example">Example</button>
+    </div>
+
+    <section class="result" id="result" hidden>
+      <div id="summary"></div>
+      <div class="small muted" id="details" style="margin-top:8px"></div>
+      <div class="footer">Note: Calculations use local time at midnight for each date. Because we work in Unix milliseconds, leap years and differing month lengths are handled precisely.</div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (sel) => document.querySelector(sel);
+
+    const parseDateInput = (inputEl) => {
+      const v = inputEl.value;
+      if (!v) return null;
+      // Construct via numeric parts to avoid timezone parsing differences for YYYY-MM-DD strings
+      const [y, m, d] = v.split('-').map(Number);
+      // Local time at midnight
+      return new Date(y, m - 1, d, 0, 0, 0, 0);
+    };
+
+    const fmtLong = (date) => date.toLocaleDateString('en-NZ', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    const fmtISO = (date) => [date.getFullYear().toString().padStart(4, '0'), String(date.getMonth()+1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+
+    const whoIsOlder = (a, b) => (a.getTime() === b.getTime() ? 'same' : (a < b ? 'A' : 'B'));
+
+    const calcHalfAgeDate = (dobOld, dobYoung) => {
+      const t = 2 * dobYoung.getTime() - dobOld.getTime();
+      return new Date(t);
+    };
+
+    const ageMsOn = (dob, on) => on.getTime() - dob.getTime();
+
+    const ratio = (youngerMs, olderMs) => youngerMs / olderMs;
+
+    const show = (msgHTML, detailHTML, state = 'ok') => {
+      const res = $('#result');
+      res.hidden = false;
+      $('#summary').innerHTML = msgHTML;
+      $('#details').innerHTML = detailHTML;
+      $('#summary').className = state === 'ok' ? 'ok' : state === 'warn' ? 'warn' : 'err';
+    };
+
+    const calculate = () => {
+      const d1 = parseDateInput($('#dob1'));
+      const d2 = parseDateInput($('#dob2'));
+
+      if (!d1 || !d2) {
+        show('<strong>Please enter both dates of birth.</strong>', '');
+        return;
+      }
+
+      if (d1.getTime() === d2.getTime()) {
+        show('<strong>These two people share the same birthday.</strong>', 'No date exists where one is half the age of the other because their ages are always equal.', 'warn');
+        return;
+      }
+
+      // Determine older (earlier date) and younger (later date)
+      const older = d1 < d2 ? d1 : d2;
+      const younger = d1 < d2 ? d2 : d1;
+
+      const T = calcHalfAgeDate(older, younger); // exact instant using milliseconds
+      if (!Number.isFinite(T.getTime())) {
+        show('<strong>That input produced an invalid result.</strong>', 'Please check both dates and try again.', 'err');
+        return;
+      }
+
+      // Ages (in ms) on that date, as a verification
+      const olderAgeMs = ageMsOn(older, T);
+      const youngerAgeMs = ageMsOn(younger, T);
+
+      const r = ratio(youngerAgeMs, olderAgeMs);
+      const within = Math.abs(r - 0.5) < 1e-12;
+
+      const olderLabel = (older === d1) ? 'Person A' : 'Person B';
+      const youngerLabel = (younger === d1) ? 'Person A' : 'Person B';
+
+      const main = `On <span class="kbd">${fmtISO(T)}</span> (<em>${fmtLong(T)}</em>), <strong>${youngerLabel}</strong> will be half the age of <strong>${olderLabel}</strong>.`;
+
+      const details = `
+        Older DoB: <span class="kbd">${fmtISO(older)}</span> · Younger DoB: <span class="kbd">${fmtISO(younger)}</span><br/>
+        Ages at that instant (exact): younger ${youngerAgeMs.toLocaleString()} ms, older ${olderAgeMs.toLocaleString()} ms.<br/>
+        Ratio (younger / older): ${r.toPrecision(13)}${within ? ' ✅' : ''}
+      `;
+
+      show(main, details, 'ok');
+    };
+
+    $('#calc').addEventListener('click', calculate);
+    $('#dob1').addEventListener('change', calculate);
+    $('#dob2').addEventListener('change', calculate);
+
+    $('#reset').addEventListener('click', () => {
+      $('#dob1').value = '';
+      $('#dob2').value = '';
+      $('#result').hidden = true;
+    });
+
+    $('#demo').addEventListener('click', () => {
+      // Example: Older 1985-04-10, Younger 1996-09-14 => Answer: 2008-04-18 (for example)
+      $('#dob1').value = '1985-04-10';
+      $('#dob2').value = '1996-09-14';
+      calculate();
+    });
+  </script>
+</body>
+</html>
